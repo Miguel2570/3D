@@ -79,14 +79,25 @@ export default function NewProduct() {
     setUploadingModel(true);
     setUploadError("");
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await readJsonSafe(res);
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || `Erro ${res.status}`);
-      }
-      setModelUrl(data.url);
+      // 1. Pedir URL assinado ao servidor
+      const signRes = await fetch("/api/upload/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, contentType: file.type }),
+      });
+      const signData = await signRes.json();
+      if (!signRes.ok) throw new Error(signData.error || "Erro ao assinar");
+
+      // 2. Enviar o ficheiro DIRETAMENTE para o Supabase
+      const uploadRes = await fetch(signData.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!uploadRes.ok) throw new Error(`Erro ${uploadRes.status} no upload`);
+
+      // 3. Guardar o URL público
+      setModelUrl(signData.publicUrl);
     } catch (err) {
       setUploadError(
         "Erro no upload do modelo 3D: " +
