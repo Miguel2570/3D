@@ -6,6 +6,8 @@ import type { Color } from "@/types";
 type Category = { id: string; name: string };
 type SizeDraft = { label: string; extraCost: number };
 
+const MAX_FILE_MB = 50;
+
 export default function NewProduct() {
   const [colors, setColors] = useState<Color[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -51,31 +53,53 @@ export default function NewProduct() {
     }
   };
 
+  const uploadToSupabase = async (file: File): Promise<string> => {
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      throw new Error(
+        `Ficheiro demasiado grande (${(file.size / 1024 / 1024).toFixed(1)} MB). Máx: ${MAX_FILE_MB} MB`
+      );
+    }
+
+    const contentType = file.type || "application/octet-stream";
+
+    // 1. Pedir URL assinado
+    const signRes = await fetch("/api/upload/sign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fileName: file.name,
+        contentType,
+      }),
+    });
+    const signData = await signRes.json();
+    if (!signRes.ok || !signData.uploadUrl) {
+      throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
+    }
+
+    // 2. Enviar o ficheiro para o Supabase
+    const uploadRes = await fetch(signData.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: file,
+    });
+
+    if (!uploadRes.ok) {
+      // tenta ler a mensagem real do Supabase
+      const errText = await uploadRes.text().catch(() => "");
+      throw new Error(
+        `Erro ${uploadRes.status} no upload${errText ? ` — ${errText.slice(0, 200)}` : ""}`
+      );
+    }
+
+    return signData.publicUrl;
+  };
+
   const upload = async (file: File) => {
     setUploadingImage(true);
     setUploadError("");
     try {
-      const signRes = await fetch("/api/upload/sign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: file.name,
-          contentType: file.type || "application/octet-stream",
-        }),
-      });
-      const signData = await signRes.json();
-      if (!signRes.ok || !signData.uploadUrl) {
-        throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
-      }
-
-      const uploadRes = await fetch(signData.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      if (!uploadRes.ok) throw new Error(`Erro ${uploadRes.status} no upload`);
-
-      setImages((prev) => [...prev, signData.publicUrl]);
+      const url = await uploadToSupabase(file);
+      setImages((prev) => [...prev, url]);
     } catch (err) {
       setUploadError(
         "Erro no upload da imagem: " +
@@ -90,27 +114,8 @@ export default function NewProduct() {
     setUploadingModel(true);
     setUploadError("");
     try {
-      const signRes = await fetch("/api/upload/sign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: file.name,
-          contentType: file.type || "application/octet-stream",
-        }),
-      });
-      const signData = await signRes.json();
-      if (!signRes.ok || !signData.uploadUrl) {
-        throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
-      }
-
-      const uploadRes = await fetch(signData.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      if (!uploadRes.ok) throw new Error(`Erro ${uploadRes.status} no upload`);
-
-      setModelUrl(signData.publicUrl);
+      const url = await uploadToSupabase(file);
+      setModelUrl(url);
     } catch (err) {
       setUploadError(
         "Erro no upload do modelo 3D: " +
@@ -151,7 +156,7 @@ export default function NewProduct() {
         categoryId,
         basePrice: safeBasePrice,
         printTimeH: safePrintTimeH,
-        maxSizeCm: 26, // 👈 fixo
+        maxSizeCm: 26,
         images,
         modelUrl: modelUrl || undefined,
         sizes: sizes
@@ -293,7 +298,7 @@ export default function NewProduct() {
           <div>
             <h2 className="text-lg font-bold text-gray-900">Modelo 3D</h2>
             <p className="text-xs text-gray-500">
-              Ficheiro .glb ou .gltf — aparece no visualizador 3D da loja.
+              Ficheiro .glb ou .gltf — aparece no visualizador 3D da loja. Máx {MAX_FILE_MB} MB.
             </p>
           </div>
 

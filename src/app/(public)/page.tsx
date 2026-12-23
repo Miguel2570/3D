@@ -12,7 +12,6 @@ export default function Home() {
   const [category, setCategory] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Carregar categorias uma vez (independente dos filtros)
   useEffect(() => {
     fetch("/api/categories")
       .then((r) => r.json())
@@ -22,24 +21,35 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
-  // Carregar produtos conforme os filtros
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (category) params.set("category", category);
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (category) params.set("category", category);
 
-    let cancelled = false;
-    fetch(`/api/products?${params}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (cancelled) return;
-        setProducts(Array.isArray(data) ? data.filter((p: any) => p.active) : []);
-        setLoading(false);
-      });
+      let cancelled = false;
+      fetch(`/api/products?${params}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (cancelled) return;
+          setProducts(
+            Array.isArray(data) ? data.filter((p: any) => p.active) : []
+          );
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setProducts([]);
+            setLoading(false);
+          }
+        });
 
-    return () => {
-      cancelled = true;
-    };
+      return () => {
+        cancelled = true;
+      };
+    }, 300);
+
+    return () => clearTimeout(timer);
   }, [q, category]);
 
   return (

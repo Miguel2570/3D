@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
       uploadUrl: data.signedUrl,
       token: data.token,
       publicUrl,
+      contentType: contentType || "application/octet-stream",
     });
   } catch (e) {
     console.error("[sign] catch:", e);
