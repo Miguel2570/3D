@@ -6,9 +6,15 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
+// Mapeamento tipo → bucket
+const BUCKETS: Record<string, string> = {
+  model: "ficheiros glb",
+  image: "imagens",
+};
+
 export async function POST(req: NextRequest) {
   try {
-    const { fileName, contentType } = await req.json();
+    const { fileName, contentType, kind } = await req.json();
 
     if (!fileName) {
       return NextResponse.json(
@@ -17,12 +23,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // kind = "model" ou "image"; default "model"
+    const bucketKey = kind === "image" ? "image" : "model";
+    const bucket = BUCKETS[bucketKey];
+
     const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = `${Date.now()}-${safeName}`;
 
-    // 🔑 Nome exato do bucket (minúsculas, com espaço)
     const { data, error } = await supabase.storage
-      .from("ficheiros glb")
+      .from(bucket)
       .createSignedUploadUrl(path);
 
     if (error || !data) {
@@ -33,8 +42,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ⚠️ Espaço codificado como %20 no URL público
-    const publicUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/ficheiros%20glb/${path}`;
+    // Espaços no nome do bucket têm de ser %20
+    const encodedBucket = bucket.replace(/ /g, "%20");
+    const publicUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${encodedBucket}/${path}`;
 
     return NextResponse.json({
       uploadUrl: data.signedUrl,
