@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Color {
+  id         String         @id @default(cuid())
+  name       String
+  hex        String
+  material   String
+  extraCost  Float          @default(0)
+  inStock    Boolean        @default(true)
+  products   ProductColor[]
+  orderItems OrderItem[]
+  createdAt  DateTime       @default(now())
+}
+
+model Product {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  title       String
+  description String
+  categoryId  String
+  category    Category       @relation(fields: [categoryId], references: [id])
+  basePrice   Float
+  printTimeH  Int?
+  images      String
+  modelUrl    String?
+  modelPoster String?
+  maxSizeCm   Float          @default(26)
+  active      Boolean        @default(true)
+  sizes       Size[]
+  colors      ProductColor[]
+  orderItems  OrderItem[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Size {
+  id         String      @id @default(cuid())
+  label      String
+  extraCost  Float       @default(0)
+  productId  String
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+}
+
+model ProductColor {
+  productId String
+  colorId   String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color     Color   @relation(fields: [colorId], references: [id], onDelete: Cascade)
+
+  @@id([productId, colorId])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  reference     String      @unique
+  customerName  String
+  customerEmail String
+  customerPhone String?
+  address       String?
+  notes         String?
+  total         Float
+  status        String      @default("PENDING")
+  items         OrderItem[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product @relation(fields: [productId], references: [id])
+  productTitle String
+  colorId      String
+  color        Color   @relation(fields: [colorId], references: [id])
+  colorName    String
+  sizeId       String?
+  size         Size?   @relation(fields: [sizeId], references: [id])
+  sizeLabel    String?
+  sizeXcm      Float?
+  sizeYcm      Float?
+  sizeZcm      Float?
+  quantity     Int
+  unitPrice    Float
+  subtotal     Float
+}
