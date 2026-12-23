@@ -47,6 +47,13 @@ export default function PublicLayout({
               </Link>
             )}
 
+            <Link
+              href="/meus-pedidos"
+              className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition"
+            >
+              📦 Meus pedidos
+            </Link>
+
             <button
               onClick={() => setOpen(true)}
               className="relative px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition"
