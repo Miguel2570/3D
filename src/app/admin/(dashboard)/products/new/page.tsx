@@ -57,14 +57,34 @@ export default function NewProduct() {
     setUploadingImage(true);
     setUploadError("");
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await readJsonSafe(res);
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || `Erro ${res.status}`);
+      // 1. Pedir URL assinado ao servidor
+      const signRes = await fetch("/api/upload/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type || "application/octet-stream",
+        }),
+      });
+      const signData = await signRes.json();
+      if (!signRes.ok || !signData.uploadUrl) {
+        throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
       }
-      setImages((prev) => [...prev, data.url]);
+
+      // 2. Enviar o ficheiro DIRETAMENTE para o Supabase Storage
+      const uploadRes = await fetch(signData.uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+        },
+        body: file,
+      });
+      if (!uploadRes.ok) {
+        throw new Error(`Erro ${uploadRes.status} no upload`);
+      }
+
+      // 3. Guardar o URL público
+      setImages((prev) => [...prev, signData.publicUrl]);
     } catch (err) {
       setUploadError(
         "Erro no upload da imagem: " +
