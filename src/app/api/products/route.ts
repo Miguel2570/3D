@@ -12,7 +12,6 @@ export async function GET(req: NextRequest) {
 
     const products = await prisma.product.findMany({
       where: {
-        active: true,
         ...(category ? { category: { name: category } } : {}),
         ...(q
           ? {
@@ -23,11 +22,7 @@ export async function GET(req: NextRequest) {
             }
           : {}),
       },
-      include: {
-        sizes: true,
-        category: true,
-        colors: { include: { color: true } },
-      },
+      include: { sizes: true, category: true, colors: { include: { color: true } } },
       orderBy: { createdAt: "desc" },
     });
 

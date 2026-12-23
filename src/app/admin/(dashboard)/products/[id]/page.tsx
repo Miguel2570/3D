@@ -17,7 +17,6 @@ function EditProductContent() {
   const [categoryId, setCategoryId] = useState("");
   const [basePrice, setBasePrice] = useState(0);
   const [printTimeH, setPrintTimeH] = useState<number | "">("");
-  const [maxSizeCm, setMaxSizeCm] = useState(26);
   const [images, setImages] = useState<string[]>([]);
   const [modelUrl, setModelUrl] = useState("");
   const [sizes, setSizes] = useState<SizeDraft[]>([]);
@@ -58,7 +57,6 @@ function EditProductContent() {
         setPrintTimeH(p.printTimeH ?? "");
         setImages(p.images ?? []);
         setModelUrl(p.modelUrl || "");
-        setMaxSizeCm(p.maxSizeCm ?? 26);
         setActive(p.active);
         setSizes(
           (p.sizes ?? []).map((s: Size) => ({
@@ -84,14 +82,27 @@ function EditProductContent() {
     setUploadingImage(true);
     setUploadError("");
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await readJsonSafe(res);
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || `Erro ${res.status}`);
+      const signRes = await fetch("/api/upload/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type || "application/octet-stream",
+        }),
+      });
+      const signData = await signRes.json();
+      if (!signRes.ok || !signData.uploadUrl) {
+        throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
       }
-      setImages((prev) => [...prev, data.url]);
+
+      const uploadRes = await fetch(signData.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!uploadRes.ok) throw new Error(`Erro ${uploadRes.status} no upload`);
+
+      setImages((prev) => [...prev, signData.publicUrl]);
     } catch (err) {
       setUploadError(
         "Erro no upload da imagem: " +
@@ -106,14 +117,27 @@ function EditProductContent() {
     setUploadingModel(true);
     setUploadError("");
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await readJsonSafe(res);
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || `Erro ${res.status}`);
+      const signRes = await fetch("/api/upload/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type || "application/octet-stream",
+        }),
+      });
+      const signData = await signRes.json();
+      if (!signRes.ok || !signData.uploadUrl) {
+        throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
       }
-      setModelUrl(data.url);
+
+      const uploadRes = await fetch(signData.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!uploadRes.ok) throw new Error(`Erro ${uploadRes.status} no upload`);
+
+      setModelUrl(signData.publicUrl);
     } catch (err) {
       setUploadError(
         "Erro no upload do modelo 3D: " +
@@ -135,8 +159,6 @@ function EditProductContent() {
     }
 
     const safeBasePrice = Number.isFinite(basePrice) ? basePrice : 0;
-    const safeMaxSizeCm =
-      Number.isFinite(maxSizeCm) && maxSizeCm > 0 ? maxSizeCm : 26;
 
     const res = await fetch(`/api/products/${id}`, {
       method: "PUT",
@@ -150,7 +172,7 @@ function EditProductContent() {
           printTimeH === "" || !Number.isFinite(Number(printTimeH))
             ? undefined
             : Number(printTimeH),
-        maxSizeCm: safeMaxSizeCm,
+        maxSizeCm: 26, // 👈 fixo
         images,
         modelUrl: modelUrl || undefined,
         sizes: sizes
@@ -232,7 +254,7 @@ function EditProductContent() {
           </select>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="font-semibold block mb-2 text-gray-900 text-sm">
               Valor interno (€)
@@ -263,19 +285,6 @@ function EditProductContent() {
               className={inputCls}
             />
           </div>
-          <div>
-            <label className="font-semibold block mb-2 text-gray-900 text-sm">
-              Máx. cm (eixo)
-            </label>
-            <input
-              type="number"
-              min={1}
-              step="1"
-              value={maxSizeCm}
-              onChange={(e) => setMaxSizeCm(+e.target.value)}
-              className={inputCls}
-            />
-          </div>
         </div>
 
         <label className="flex items-center gap-2 text-gray-900 text-sm">
@@ -287,7 +296,7 @@ function EditProductContent() {
           Produto ativo (visível na loja)
         </label>
 
-        {/* Modelo 3D — dropzone */}
+        {/* Modelo 3D */}
         <div>
           <label className="font-semibold block mb-2 text-gray-900 text-sm">
             Modelo 3D (.glb)
@@ -351,7 +360,7 @@ function EditProductContent() {
           )}
         </div>
 
-        {/* Imagens — dropzone */}
+        {/* Imagens */}
         <div>
           <label className="font-semibold block mb-2 text-gray-900 text-sm">
             Imagens (fallback)
@@ -381,7 +390,7 @@ function EditProductContent() {
                 if (f.type.startsWith("image/")) upload(f);
               });
             }}
-            className={`cursor-pointer border-2 border-dashed rounded-xl p-6 text-center transition ${
+            className={`cursor-pointer border-2 border-dashed rounded-xl p-4 text-center transition ${
               dragImage
                 ? "border-blue-500 bg-blue-50"
                 : "border-gray-200 hover:border-blue-400 hover:bg-gray-50"
@@ -389,36 +398,39 @@ function EditProductContent() {
           >
             {uploadingImage ? (
               <p className="text-sm text-gray-500">A carregar...</p>
-            ) : (
+            ) : images.length === 0 ? (
               <>
                 <p className="text-2xl">🖼️</p>
                 <p className="text-sm text-gray-600 mt-1">
                   Clique ou arraste imagens para aqui
                 </p>
               </>
+            ) : (
+              <div className="flex gap-2 flex-wrap justify-center">
+                {images.map((url, i) => (
+                  <div key={i} className="relative">
+                    <img
+                      src={url}
+                      className="w-20 h-20 rounded-xl object-cover border border-gray-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setImages(images.filter((_, idx) => idx !== i));
+                      }}
+                      className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-5 h-5 text-xs shadow"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <p className="w-full text-xs text-gray-400 mt-1">
+                  Clique ou arraste para adicionar mais
+                </p>
+              </div>
             )}
           </div>
-          {images.length > 0 && (
-            <div className="flex gap-2 mt-3 flex-wrap">
-              {images.map((url, i) => (
-                <div key={i} className="relative">
-                  <img
-                    src={url}
-                    className="w-20 h-20 rounded-xl object-cover border border-gray-100"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setImages(images.filter((_, idx) => idx !== i))
-                    }
-                    className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-5 h-5 text-xs shadow"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {uploadError && (

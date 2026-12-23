@@ -12,6 +12,10 @@ type OrderItem = {
   sizeYcm: number | null;
   sizeZcm: number | null;
   quantity: number;
+  product?: {
+    images: string;
+    modelUrl: string | null;
+  };
 };
 
 type Order = {
@@ -170,29 +174,51 @@ export default function AdminOrders() {
               A imprimir
             </h3>
             <ul className="space-y-2">
-              {selected.items.map((it) => (
-                <li
-                  key={it.id}
-                  className="p-3 bg-gray-50 rounded-xl text-sm"
-                >
-                  <p className="font-semibold text-gray-900">
-                    {it.productTitle}
-                  </p>
-                  <p className="text-gray-600 mt-0.5">
-                    {it.colorName}
-                    {it.sizeXcm && (
-                      <>
-                        {" · "}
-                        {it.sizeXcm}×{it.sizeYcm}×{it.sizeZcm} cm
-                      </>
+              {selected.items.map((it) => {
+                // extrair a primeira imagem do produto (images é JSON string)
+                let firstImage: string | null = null;
+                try {
+                  const arr = JSON.parse(it.product?.images || "[]");
+                  if (Array.isArray(arr) && arr.length > 0) firstImage = arr[0];
+                } catch {
+                  firstImage = null;
+                }
+
+                return (
+                  <li
+                    key={it.id}
+                    className="p-3 bg-gray-50 rounded-xl text-sm flex gap-3"
+                  >
+                    {firstImage ? (
+                      <img
+                        src={firstImage}
+                        alt={it.productTitle}
+                        className="w-14 h-14 rounded-lg object-cover border border-gray-200 shrink-0"
+                      />
+                    ) : it.product?.modelUrl ? (
+                      <div className="w-14 h-14 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-xl shrink-0">
+                        🧊
+                      </div>
+                    ) : (
+                      <div className="w-14 h-14 rounded-lg bg-gray-100 flex items-center justify-center text-xl text-gray-400 shrink-0">
+                        📦
+                      </div>
                     )}
-                    {!it.sizeXcm && it.sizeLabel && ` · ${it.sizeLabel}`}
-                  </p>
-                  <p className="text-gray-500 mt-0.5">
-                    Qtd: {it.quantity}
-                  </p>
-                </li>
-              ))}
+
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-900 truncate">
+                        {it.productTitle}
+                      </p>
+                      <p className="text-gray-600 mt-0.5">
+                        {it.colorName}
+                        {it.sizeZcm && <> · {it.sizeZcm} cm</>}
+                        {!it.sizeZcm && it.sizeLabel && ` · ${it.sizeLabel}`}
+                      </p>
+                      <p className="text-gray-500 mt-0.5">Qtd: {it.quantity}</p>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
 
             <label className="block font-semibold mt-5 mb-2 text-sm text-gray-900">

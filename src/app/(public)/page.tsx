@@ -3,12 +3,26 @@ import { useEffect, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
 import type { Product } from "@/types";
 
+type Category = { id: string; name: string; slug: string };
+
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [loading, setLoading] = useState(true);
 
+  // Carregar categorias uma vez (independente dos filtros)
+  useEffect(() => {
+    fetch("/api/categories")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) setCategories(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Carregar produtos conforme os filtros
   useEffect(() => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
@@ -19,7 +33,7 @@ export default function Home() {
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
-        setProducts(data);
+        setProducts(Array.isArray(data) ? data.filter((p: any) => p.active) : []);
         setLoading(false);
       });
 
@@ -28,13 +42,8 @@ export default function Home() {
     };
   }, [q, category]);
 
-  const categories = Array.from(
-    new Set(products.map((p) => p.category?.name).filter(Boolean))
-  );
-
   return (
     <div>
-      {/* Hero */}
       <section className="text-center mb-12">
         <h1 className="text-4xl font-bold text-gray-900 tracking-tight">
           Catálogo de Impressão 3D
@@ -45,7 +54,6 @@ export default function Home() {
         </p>
       </section>
 
-      {/* Filtros */}
       <div className="mb-10 flex flex-col md:flex-row gap-3 max-w-3xl mx-auto">
         <input
           type="search"
@@ -67,12 +75,13 @@ export default function Home() {
         >
           <option value="">Todas as categorias</option>
           {categories.map((c) => (
-            <option key={c as string}>{c}</option>
+            <option key={c.id} value={c.name}>
+              {c.name}
+            </option>
           ))}
         </select>
       </div>
 
-      {/* Grelha */}
       {loading ? (
         <p className="text-center text-gray-500 py-12">A carregar...</p>
       ) : products.length === 0 ? (

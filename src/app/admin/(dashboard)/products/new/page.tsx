@@ -14,7 +14,6 @@ export default function NewProduct() {
   const [categoryId, setCategoryId] = useState("");
   const [basePrice, setBasePrice] = useState(0);
   const [printTimeH, setPrintTimeH] = useState<number | "">("");
-  const [maxSizeCm, setMaxSizeCm] = useState(26);
   const [images, setImages] = useState<string[]>([]);
   const [modelUrl, setModelUrl] = useState<string>("");
   const [sizes, setSizes] = useState<SizeDraft[]>([]);
@@ -42,7 +41,6 @@ export default function NewProduct() {
       .catch(() => {});
   }, []);
 
-  // 🔒 Leitura segura da resposta: nunca rebenta com "Unexpected end of JSON input"
   const readJsonSafe = async (res: Response) => {
     const text = await res.text();
     if (!text) return {};
@@ -57,7 +55,6 @@ export default function NewProduct() {
     setUploadingImage(true);
     setUploadError("");
     try {
-      // 1. Pedir URL assinado ao servidor
       const signRes = await fetch("/api/upload/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -71,19 +68,13 @@ export default function NewProduct() {
         throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
       }
 
-      // 2. Enviar o ficheiro DIRETAMENTE para o Supabase Storage
       const uploadRes = await fetch(signData.uploadUrl, {
         method: "PUT",
-        headers: {
-          "Content-Type": file.type || "application/octet-stream",
-        },
+        headers: { "Content-Type": file.type || "application/octet-stream" },
         body: file,
       });
-      if (!uploadRes.ok) {
-        throw new Error(`Erro ${uploadRes.status} no upload`);
-      }
+      if (!uploadRes.ok) throw new Error(`Erro ${uploadRes.status} no upload`);
 
-      // 3. Guardar o URL público
       setImages((prev) => [...prev, signData.publicUrl]);
     } catch (err) {
       setUploadError(
@@ -99,16 +90,19 @@ export default function NewProduct() {
     setUploadingModel(true);
     setUploadError("");
     try {
-      // 1. Pedir URL assinado ao servidor
       const signRes = await fetch("/api/upload/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName: file.name, contentType: file.type }),
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type || "application/octet-stream",
+        }),
       });
       const signData = await signRes.json();
-      if (!signRes.ok) throw new Error(signData.error || "Erro ao assinar");
+      if (!signRes.ok || !signData.uploadUrl) {
+        throw new Error(signData.error || `Erro ${signRes.status} ao assinar`);
+      }
 
-      // 2. Enviar o ficheiro DIRETAMENTE para o Supabase
       const uploadRes = await fetch(signData.uploadUrl, {
         method: "PUT",
         headers: { "Content-Type": file.type || "application/octet-stream" },
@@ -116,7 +110,6 @@ export default function NewProduct() {
       });
       if (!uploadRes.ok) throw new Error(`Erro ${uploadRes.status} no upload`);
 
-      // 3. Guardar o URL público
       setModelUrl(signData.publicUrl);
     } catch (err) {
       setUploadError(
@@ -143,10 +136,7 @@ export default function NewProduct() {
       return;
     }
 
-    // 🔒 Limpa NaN e garante tipos válidos
     const safeBasePrice = Number.isFinite(basePrice) ? basePrice : 0;
-    const safeMaxSizeCm =
-      Number.isFinite(maxSizeCm) && maxSizeCm > 0 ? maxSizeCm : 26;
     const safePrintTimeH =
       printTimeH === "" || !Number.isFinite(Number(printTimeH))
         ? undefined
@@ -161,7 +151,7 @@ export default function NewProduct() {
         categoryId,
         basePrice: safeBasePrice,
         printTimeH: safePrintTimeH,
-        maxSizeCm: safeMaxSizeCm,
+        maxSizeCm: 26, // 👈 fixo
         images,
         modelUrl: modelUrl || undefined,
         sizes: sizes
@@ -185,7 +175,6 @@ export default function NewProduct() {
       } catch {
         d = { error: `Erro ${res.status}` };
       }
-      // Mostra o detalhe do Zod (issues) se existir
       if (d.issues && Array.isArray(d.issues)) {
         const msgs = d.issues
           .map((i: any) => `${i.path?.join(".") || "?"}: ${i.message}`)
@@ -198,119 +187,116 @@ export default function NewProduct() {
   };
 
   const inputCls =
-    "w-full px-4 py-2.5 border border-gray-200 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500";
+    "w-full px-4 py-2.5 border border-gray-200 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white";
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Novo Produto</h1>
+    <div className="max-w-4xl mx-auto pb-16">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900">Novo Produto</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Preencha os dados do produto. Os preços são internos e não aparecem
-          ao cliente.
+          Preencha os dados do produto. Os preços são internos e não aparecem ao cliente.
         </p>
       </div>
 
-      <form
-        onSubmit={submit}
-        className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5"
-      >
-        <div>
-          <label className="font-semibold block mb-2 text-gray-900 text-sm">
-            Título
-          </label>
-          <input
-            required
-            placeholder="Ex: Vaso Geométrico"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className={inputCls}
-          />
-        </div>
+      <form onSubmit={submit} className="space-y-6">
+        {/* SECÇÃO 1 — Informação básica */}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+          <h2 className="text-lg font-bold text-gray-900">Informação básica</h2>
 
-        <div>
-          <label className="font-semibold block mb-2 text-gray-900 text-sm">
-            Descrição
-          </label>
-          <textarea
-            required
-            placeholder="Descreva o produto..."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-            className={inputCls}
-          />
-        </div>
-
-        <div>
-          <label className="font-semibold block mb-2 text-gray-900 text-sm">
-            Categoria
-          </label>
-          <select
-            required
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className={inputCls}
-          >
-            <option value="">— Escolhe categoria —</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="font-semibold block mb-2 text-gray-900 text-sm">
-              Valor interno (€)
+            <label className="font-semibold block mb-1.5 text-gray-700 text-sm">
+              Título
             </label>
             <input
-              type="number"
-              step="0.01"
-              placeholder="0.00"
-              value={basePrice || ""}
-              onChange={(e) =>
-                setBasePrice(e.target.value === "" ? 0 : +e.target.value)
-              }
+              required
+              placeholder="Ex: Vaso Geométrico"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
               className={inputCls}
             />
           </div>
-          <div>
-            <label className="font-semibold block mb-2 text-gray-900 text-sm">
-              Tempo máx. (h)
-            </label>
-            <input
-              type="number"
-              min={1}
-              placeholder="Ex: 6"
-              value={printTimeH}
-              onChange={(e) =>
-                setPrintTimeH(e.target.value === "" ? "" : +e.target.value)
-              }
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="font-semibold block mb-2 text-gray-900 text-sm">
-              Máx. cm (eixo)
-            </label>
-            <input
-              type="number"
-              min={1}
-              step="1"
-              value={maxSizeCm}
-              onChange={(e) => setMaxSizeCm(+e.target.value)}
-              className={inputCls}
-            />
-          </div>
-        </div>
 
-        {/* Modelo 3D — dropzone */}
-        <div>
-          <label className="font-semibold block mb-2 text-gray-900 text-sm">
-            Modelo 3D (.glb)
-          </label>
+          <div>
+            <label className="font-semibold block mb-1.5 text-gray-700 text-sm">
+              Descrição
+            </label>
+            <textarea
+              required
+              placeholder="Descreva o produto..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className="font-semibold block mb-1.5 text-gray-700 text-sm">
+              Categoria
+            </label>
+            <select
+              required
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className={inputCls}
+            >
+              <option value="">— Escolhe categoria —</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+
+        {/* SECÇÃO 2 — Valores internos */}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+          <h2 className="text-lg font-bold text-gray-900">Valores internos</h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="font-semibold block mb-1.5 text-gray-700 text-sm">
+                Valor interno (€)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="0.00"
+                value={basePrice || ""}
+                onChange={(e) =>
+                  setBasePrice(e.target.value === "" ? 0 : +e.target.value)
+                }
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="font-semibold block mb-1.5 text-gray-700 text-sm">
+                Tempo máx. (h)
+              </label>
+              <input
+                type="number"
+                min={1}
+                placeholder="Ex: 6"
+                value={printTimeH}
+                onChange={(e) =>
+                  setPrintTimeH(e.target.value === "" ? "" : +e.target.value)
+                }
+                className={inputCls}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* SECÇÃO 3 — Modelo 3D */}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-3">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Modelo 3D</h2>
+            <p className="text-xs text-gray-500">
+              Ficheiro .glb ou .gltf — aparece no visualizador 3D da loja.
+            </p>
+          </div>
+
           <input
             ref={modelInputRef}
             type="file"
@@ -352,7 +338,7 @@ export default function NewProduct() {
               </div>
             ) : (
               <>
-                <p className="text-2xl">📦</p>
+                <p className="text-3xl">📦</p>
                 <p className="text-sm text-gray-600 mt-1">
                   Clique ou arraste um ficheiro <b>.glb</b> para aqui
                 </p>
@@ -363,18 +349,22 @@ export default function NewProduct() {
             <button
               type="button"
               onClick={() => setModelUrl("")}
-              className="text-xs text-red-600 hover:underline mt-2"
+              className="text-xs text-red-600 hover:underline"
             >
               Remover modelo
             </button>
           )}
-        </div>
+        </section>
 
-        {/* Imagens — dropzone */}
-        <div>
-          <label className="font-semibold block mb-2 text-gray-900 text-sm">
-            Imagens (fallback)
-          </label>
+        {/* SECÇÃO 4 — Imagens */}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-3">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Imagens</h2>
+            <p className="text-xs text-gray-500">
+              Imagens de fallback (mostradas se o modelo 3D não carregar).
+            </p>
+          </div>
+
           <input
             ref={imageInputRef}
             type="file"
@@ -400,7 +390,7 @@ export default function NewProduct() {
                 if (f.type.startsWith("image/")) upload(f);
               });
             }}
-            className={`cursor-pointer border-2 border-dashed rounded-xl p-6 text-center transition ${
+            className={`cursor-pointer border-2 border-dashed rounded-xl p-4 text-center transition ${
               dragImage
                 ? "border-blue-500 bg-blue-50"
                 : "border-gray-200 hover:border-blue-400 hover:bg-gray-50"
@@ -408,116 +398,164 @@ export default function NewProduct() {
           >
             {uploadingImage ? (
               <p className="text-sm text-gray-500">A carregar...</p>
-            ) : (
+            ) : images.length === 0 ? (
               <>
-                <p className="text-2xl">🖼️</p>
+                <p className="text-3xl">🖼️</p>
                 <p className="text-sm text-gray-600 mt-1">
                   Clique ou arraste imagens para aqui
                 </p>
               </>
+            ) : (
+              <div className="flex gap-2 flex-wrap justify-center">
+                {images.map((url, i) => (
+                  <div key={i} className="relative">
+                    <img
+                      src={url}
+                      className="w-20 h-20 rounded-xl object-cover border border-gray-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setImages(images.filter((_, idx) => idx !== i));
+                      }}
+                      className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-5 h-5 text-xs shadow"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <p className="w-full text-xs text-gray-400 mt-1">
+                  Clique ou arraste para adicionar mais
+                </p>
+              </div>
             )}
           </div>
-          {images.length > 0 && (
-            <div className="flex gap-2 mt-3 flex-wrap">
-              {images.map((url, i) => (
-                <div key={i} className="relative">
-                  <img
-                    src={url}
-                    className="w-20 h-20 rounded-xl object-cover border border-gray-100"
-                  />
+        </section>
+
+        {/* SECÇÃO 5 — Tamanhos fixos */}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-3">
+          <div className="flex justify-between items-center">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">
+                Tamanhos fixos <span className="text-sm font-normal text-gray-400">(opcional)</span>
+              </h2>
+              <p className="text-xs text-gray-500">
+                Se o produto tiver tamanhos pré-definidos além da altura livre.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addSize}
+              className="text-blue-600 text-sm font-semibold hover:underline shrink-0"
+            >
+              + Adicionar
+            </button>
+          </div>
+
+          {sizes.length === 0 ? (
+            <p className="text-sm text-gray-400 py-2">
+              Nenhum tamanho fixo definido.
+            </p>
+          ) : (
+            sizes.map((s, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  placeholder="Ex: Médio"
+                  value={s.label}
+                  onChange={(e) => setSize(i, { label: e.target.value })}
+                  className="flex-1 px-3 py-2 border border-gray-200 rounded-xl text-gray-900"
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="+€"
+                  value={s.extraCost}
+                  onChange={(e) => setSize(i, { extraCost: +e.target.value })}
+                  className="w-24 px-3 py-2 border border-gray-200 rounded-xl text-gray-900"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeSize(i)}
+                  className="text-red-500 px-2 text-xl"
+                >
+                  ×
+                </button>
+              </div>
+            ))
+          )}
+        </section>
+
+        {/* SECÇÃO 6 — Cores */}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-3">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">
+              Cores disponíveis
+            </h2>
+            <p className="text-xs text-gray-500">
+              Escolha as cores de filamento que o cliente pode selecionar.
+            </p>
+          </div>
+
+          {colors.length === 0 ? (
+            <p className="text-sm text-gray-400 py-2">
+              Ainda não há cores registadas. Crie em <b>Cores</b>.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {colors.map((c) => {
+                const selected = colorIds.includes(c.id);
+                return (
                   <button
+                    key={c.id}
                     type="button"
                     onClick={() =>
-                      setImages(images.filter((_, idx) => idx !== i))
+                      setColorIds(
+                        selected
+                          ? colorIds.filter((id) => id !== c.id)
+                          : [...colorIds, c.id]
+                      )
                     }
-                    className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-5 h-5 text-xs shadow"
+                    className={`flex items-center gap-3 p-3 rounded-xl border-2 transition text-left ${
+                      selected
+                        ? "border-blue-500 bg-blue-50"
+                        : "border-gray-200 bg-white hover:border-blue-300 hover:bg-gray-50"
+                    }`}
                   >
-                    ×
+                    <span
+                      className={`w-8 h-8 rounded-full border-2 shrink-0 ${
+                        selected ? "border-blue-500" : "border-gray-200"
+                      }`}
+                      style={{ background: c.hex }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-gray-900 text-sm truncate">
+                        {c.name}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {c.material}
+                        {!c.inStock && " · Esgotado"}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-lg shrink-0 transition ${
+                        selected ? "opacity-100 text-blue-600" : "opacity-0"
+                      }`}
+                    >
+                      ✓
+                    </span>
                   </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Erro de upload visível */}
         {uploadError && (
           <p className="text-red-600 text-sm bg-red-50 border border-red-100 p-3 rounded-xl">
             ⚠️ {uploadError}
           </p>
         )}
-
-        <div>
-          <div className="flex justify-between items-center mb-2">
-            <label className="font-semibold text-gray-900 text-sm">
-              Tamanhos fixos (opcional)
-            </label>
-            <button
-              type="button"
-              onClick={addSize}
-              className="text-blue-600 text-sm font-semibold hover:underline"
-            >
-              + Adicionar
-            </button>
-          </div>
-          {sizes.map((s, i) => (
-            <div key={i} className="flex gap-2 mb-2">
-              <input
-                placeholder="Ex: Médio"
-                value={s.label}
-                onChange={(e) => setSize(i, { label: e.target.value })}
-                className="flex-1 px-3 py-2 border border-gray-200 rounded-xl text-gray-900"
-              />
-              <input
-                type="number"
-                step="0.01"
-                placeholder="+€"
-                value={s.extraCost}
-                onChange={(e) => setSize(i, { extraCost: +e.target.value })}
-                className="w-24 px-3 py-2 border border-gray-200 rounded-xl text-gray-900"
-              />
-              <button
-                type="button"
-                onClick={() => removeSize(i)}
-                className="text-red-500 px-2"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div>
-          <label className="font-semibold block mb-2 text-gray-900 text-sm">
-            Cores disponíveis
-          </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {colors.map((c) => (
-              <label
-                key={c.id}
-                className="flex items-center gap-2 text-sm text-gray-900 p-2 rounded-lg hover:bg-gray-50 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={colorIds.includes(c.id)}
-                  onChange={(e) =>
-                    setColorIds(
-                      e.target.checked
-                        ? [...colorIds, c.id]
-                        : colorIds.filter((id) => id !== c.id)
-                    )
-                  }
-                />
-                <span
-                  className="w-4 h-4 rounded border border-gray-300"
-                  style={{ background: c.hex }}
-                />
-                {c.name}
-              </label>
-            ))}
-          </div>
-        </div>
-
         {error && (
           <p className="text-red-600 text-sm bg-red-50 border border-red-100 p-3 rounded-xl">
             {error}

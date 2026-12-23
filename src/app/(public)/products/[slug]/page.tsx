@@ -43,8 +43,7 @@ function ProductContent() {
           return;
         }
         setProduct(data);
-        const half = (data.maxSizeCm ?? 26) / 2;
-        setHeight(half);
+        setHeight(13); // altura inicial = 13cm (metade de 26)
       })
       .catch(() => setError("Erro ao carregar o produto"));
   }, [slug]);
@@ -68,15 +67,13 @@ function ProductContent() {
       <div className="text-center py-20 text-gray-500">A carregar...</div>
     );
 
-  const maxCm = product.maxSizeCm ?? 26;
+  // 🔑 Dimensão máxima fixa em 26 cm
+  const maxCm = 26;
   const safeHeight = Math.min(maxCm, Math.max(1, height));
   const sizeX = safeHeight;
   const sizeY = safeHeight;
   const sizeZ = safeHeight;
 
-  // 🔑 Escala visual do modelo 3D: proporcional à altura escolhida
-  // Base: a 13cm o modelo fica com escala 1.0 (tamanho natural)
-  // A 26cm fica 2x maior. A 6.5cm fica 0.5x.
   const visualScale = Math.min(1.5, safeHeight / (maxCm / 2));
 
   const maxVolume = maxCm ** 3;
@@ -214,7 +211,6 @@ function ProductContent() {
               )}
             </div>
 
-            {/* Altura com auto-ajuste */}
             <div>
               <label className="font-semibold block mb-2 text-gray-900 text-sm">
                 Altura
@@ -251,9 +247,7 @@ function ProductContent() {
                   </span>
                 </div>
               </div>
-              <p className="text-xs text-gray-400 mt-2">
-                Máx. {maxCm} cm
-              </p>
+              <p className="text-xs text-gray-400 mt-2">Máx. {maxCm} cm</p>
             </div>
 
             <div>

@@ -44,7 +44,6 @@ export async function POST(req: NextRequest) {
         volumeRatio = volume / maxVolume;
       }
 
-      // Preço interno (não aparece ao cliente)
       const unitPrice = product.basePrice * volumeRatio + color.extraCost;
 
       items.push({
@@ -76,7 +75,7 @@ export async function POST(req: NextRequest) {
         customerPhone: data.customerPhone,
         address: data.address,
         notes: data.notes,
-        total: 0, // pedido de orçamento — sem total público
+        total: 0,
         items: { create: items },
       },
       include: { items: true },
@@ -95,7 +94,15 @@ export async function GET(req: NextRequest) {
 
     const orders = await prisma.order.findMany({
       where: status ? { status } : {},
-      include: { items: true },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: { images: true, modelUrl: true },
+            },
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
     });
 

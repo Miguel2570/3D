@@ -43,6 +43,7 @@ export default function AdminProducts() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
+              <th className="p-4 w-20"></th>
               <th className="text-left p-4 text-gray-700 font-semibold">
                 Título
               </th>
@@ -63,7 +64,7 @@ export default function AdminProducts() {
             {products.length === 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={7}
                   className="p-10 text-center text-gray-400"
                 >
                   Sem produtos. Crie o primeiro clicando em{" "}
@@ -76,6 +77,19 @@ export default function AdminProducts() {
                 key={p.id}
                 className="border-t border-gray-100 hover:bg-gray-50 transition"
               >
+                <td className="p-3">
+                  {p.images && p.images[0] ? (
+                    <img
+                      src={p.images[0]}
+                      alt={p.title}
+                      className="w-14 h-14 rounded-xl object-cover border border-gray-200 bg-gray-50"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-xl bg-gray-100 flex items-center justify-center text-xl text-gray-400">
+                      📦
+                    </div>
+                  )}
+                </td>
                 <td className="p-4 font-semibold text-gray-900">{p.title}</td>
                 <td className="p-4 text-gray-700">
                   {p.category?.name ?? "—"}
