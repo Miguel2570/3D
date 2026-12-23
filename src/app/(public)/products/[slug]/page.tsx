@@ -252,10 +252,7 @@ function ProductContent() {
                 </div>
               </div>
               <p className="text-xs text-gray-400 mt-2">
-                Máx. {maxCm} cm · Dimensões:{" "}
-                <b>
-                  {sizeX} × {sizeY} × {sizeZ} cm
-                </b>
+                Máx. {maxCm} cm
               </p>
             </div>
 
